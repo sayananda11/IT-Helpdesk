@@ -1,0 +1,249 @@
+@startuml
+title Class Diagram Sistem Web Helpdesk
+
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Identity & Hotel" {
+    class Users {
+        + id: bigint
+        + email: string
+        + role: enum
+        + password: string
+        + email_verified_at: timestamp?
+        --
+        + roleLabel(): string
+        + syncRoleProfile(attributes): void
+        + initials(): string
+    }
+
+    class Employees {
+        + id: bigint
+        + user_id: bigint
+        + hotel_id: bigint?
+        + name: string
+        + department: string?
+        + profile_photo_path: string?
+    }
+
+    class ItSupports {
+        + id: bigint
+        + user_id: bigint
+        + hotel_id: bigint?
+        + name: string
+        + department: string?
+        + profile_photo_path: string?
+    }
+
+    class ItManagers {
+        + id: bigint
+        + user_id: bigint
+        + hotel_id: bigint?
+        + name: string
+        + department: string?
+        + profile_photo_path: string?
+    }
+
+    class Hotels {
+        + id: bigint
+        + name: string
+        + address: text?
+        + is_active: boolean
+        --
+        + active(): Builder
+    }
+}
+
+package "Ticketing" {
+    class Tickets {
+        + id: bigint
+        + ticket_code: string
+        + user_id: bigint
+        + assigned_to: bigint?
+        + hotel_id: bigint?
+        + report: string
+        + department: string?
+        + description: text
+        + action_note: text?
+        + status: enum
+        + is_pinned: boolean
+        + reported_at: timestamp?
+        + resolved_at: timestamp?
+        + confirmed_at: timestamp?
+        --
+        + statusLabel(): string
+        + statusClass(): string
+    }
+
+    class TicketMessages {
+        + id: bigint
+        + ticket_id: bigint?
+        + sender_id: bigint
+        + receiver_id: bigint?
+        + message: text
+    }
+
+    class HelpdeskNotifications {
+        + id: bigint
+        + user_id: bigint
+        + ticket_id: bigint?
+        + type: string
+        + title: string
+        + body: text
+        + read_at: timestamp?
+    }
+
+    class TicketSparepartUsages {
+        + id: bigint
+        + ticket_id: bigint
+        + sparepart_id: bigint?
+        + user_id: bigint?
+        + sparepart_name: string
+        + unit: string?
+        + quantity: int
+        + stock_before: int
+        + stock_after: int
+    }
+}
+
+package "Inventory & Maintenance" {
+    class DeviceInventories {
+        + id: bigint
+        + hotel_id: bigint?
+        + department: string?
+        + staff: string?
+        + type: string?
+        + device_type: string?
+        + model: string?
+        + status: string?
+        + monitor: string?
+        + keyboard: string?
+        + mouse: string?
+        + printer: string?
+        + ups: string?
+        + spec: text?
+        + remarks: text?
+        --
+        + setStatus(status): void
+    }
+
+    class MaintenanceRecords {
+        + id: bigint
+        + device_inventory_id: bigint?
+        + user_id: bigint?
+        + hotel_id: bigint?
+        + maintenance_date: date
+        + department: string?
+        + staff: string?
+        + device_type: string?
+        + model: string?
+        + status: string?
+        + spec: text?
+        + remarks: text?
+        + notes: text?
+        --
+        + setStatus(status): void
+    }
+
+    class MaintenanceRecordSpareparts {
+        + id: bigint
+        + maintenance_record_id: bigint
+        + sparepart_id: bigint
+        + quantity: int
+    }
+
+    class Spareparts {
+        + id: bigint
+        + hotel_id: bigint?
+        + name: string
+        + type: string?
+        + stock: int
+        + unit: string
+    }
+
+    class SparepartHistories {
+        + id: bigint
+        + sparepart_id: bigint?
+        + user_id: bigint?
+        + hotel_id: bigint?
+        + activity: string
+        + sparepart_name: string
+        + before: text?
+        + after: text?
+    }
+
+    class AccessPoints {
+        + id: bigint
+        + hotel_id: bigint?
+        + name: string
+        + brand: string?
+        + type: string?
+        + mac_address: string?
+        + position: string?
+        + performance: string?
+        + status: string?
+        + purchase_date: string?
+        + notes: text?
+    }
+}
+
+package "Reporting" {
+    class DailyReports {
+        + id: bigint
+        + user_id: bigint?
+        + hotel_id: bigint?
+        + work_date: date
+        + recorded_at: timestamp?
+        + activity: string
+        + department: string?
+        + status: string
+        + description: text?
+    }
+
+    class ReportActivities {
+        + id: bigint
+        + name: string
+    }
+}
+
+Users "1" *-- "0..1" Employees : employee profile
+Users "1" *-- "0..1" ItSupports : support profile
+Users "1" *-- "0..1" ItManagers : manager profile
+Hotels "1" o-- "0..*" Employees
+Hotels "1" o-- "0..*" ItSupports
+Hotels "1" o-- "0..*" ItManagers
+
+Users "1" --> "0..*" Tickets : reporter
+Users "0..1" --> "0..*" Tickets : assignee
+Hotels "1" --> "0..*" Tickets
+Tickets "0..1" *-- "0..*" TicketMessages
+Users "1" --> "0..*" TicketMessages : sender
+Users "0..1" --> "0..*" TicketMessages : receiver
+Tickets "0..1" *-- "0..*" HelpdeskNotifications
+Users "1" --> "0..*" HelpdeskNotifications
+Tickets "1" *-- "0..*" TicketSparepartUsages
+Spareparts "0..1" --> "0..*" TicketSparepartUsages
+Users "0..1" --> "0..*" TicketSparepartUsages
+
+Hotels "1" --> "0..*" DeviceInventories
+DeviceInventories "0..1" --> "0..*" MaintenanceRecords
+Users "0..1" --> "0..*" MaintenanceRecords
+Hotels "1" --> "0..*" MaintenanceRecords
+MaintenanceRecords "1" *-- "0..*" MaintenanceRecordSpareparts
+Spareparts "1" --> "0..*" MaintenanceRecordSpareparts
+
+Hotels "1" --> "0..*" Spareparts
+Spareparts "0..1" --> "0..*" SparepartHistories
+Users "0..1" --> "0..*" SparepartHistories
+Hotels "1" --> "0..*" SparepartHistories
+Hotels "1" --> "0..*" AccessPoints
+
+Users "0..1" --> "0..*" DailyReports
+Hotels "1" --> "0..*" DailyReports
+DailyReports ..> ReportActivities : activity validated from name
+
+@enduml

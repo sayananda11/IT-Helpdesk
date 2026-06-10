@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 118" role="img" aria-labelledby="title desc">
+  <title id="title">Waringin Hospitality Hotel Group</title>
+  <desc id="desc">Logo Waringin Hospitality Hotel Group berwarna navy.</desc>
+  <rect width="560" height="118" fill="#F8F8F8"/>
+  <g fill="none" stroke="#002048" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M10 29 42 100 74 29 106 100 138 29"/>
+    <path d="M162 29v72"/>
+    <path d="M162 64h50"/>
+    <path d="M212 29v72"/>
+  </g>
+  <g fill="#002048" font-family="Arial, Helvetica, sans-serif">
+    <text x="238" y="46" font-size="27" font-weight="700" letter-spacing="3">WARINGIN</text>
+    <text x="238" y="78" font-size="27" font-weight="700" letter-spacing="3">HOSPITALITY</text>
+    <text x="238" y="106" font-size="16" font-weight="400" letter-spacing="6" fill="#475C78">HOTEL GROUP</text>
+  </g>
+</svg>
