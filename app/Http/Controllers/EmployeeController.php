@@ -175,9 +175,7 @@ class EmployeeController extends Controller
 
         $message = $ticket->is_pinned ? 'Tiket berhasil dipin.' : 'Pin tiket berhasil dilepas.';
 
-        return redirect()
-            ->route('employee.tickets.index')
-            ->with('status', $message);
+        return back()->with('status', $message);
     }
 
     public function chat(Request $request): View

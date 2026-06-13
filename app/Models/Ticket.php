@@ -76,6 +76,7 @@ class Ticket extends Model
         $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
         return $query
+            ->orderBy('is_pinned', 'desc')
             ->orderBy('reported_at', $direction)
             ->orderByRaw('LENGTH(ticket_code) '.$direction)
             ->orderBy('ticket_code', $direction)

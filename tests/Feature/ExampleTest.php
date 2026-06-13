@@ -601,6 +601,73 @@ class ExampleTest extends TestCase
             ->assertSee('employee-ticket-filter-panel', false);
     }
 
+    public function test_ticket_pin_works_for_employee_support_and_manager(): void
+    {
+        $employee = User::factory()->create([
+            'role' => 'employee',
+        ]);
+        $support = User::factory()->create([
+            'role' => 'support',
+        ]);
+        $manager = User::factory()->create([
+            'role' => 'manager',
+        ]);
+
+        $oldTicket = Ticket::create([
+            'ticket_code' => 'T1',
+            'user_id' => $employee->id,
+            'assigned_to' => $support->id,
+            'report' => 'Tiket lama dipin',
+            'hotel' => 'Hotel 88 Kedungsari',
+            'description' => 'Tiket lama yang harus naik saat dipin.',
+            'status' => 'selesai',
+            'reported_at' => now()->subDay(),
+        ]);
+        Ticket::create([
+            'ticket_code' => 'T2',
+            'user_id' => $employee->id,
+            'assigned_to' => $support->id,
+            'report' => 'Tiket baru biasa',
+            'hotel' => 'Hotel 88 Kedungsari',
+            'description' => 'Tiket baru yang tidak dipin.',
+            'status' => 'selesai',
+            'reported_at' => now(),
+        ]);
+        $managerTicket = Ticket::create([
+            'ticket_code' => 'T3',
+            'user_id' => $manager->id,
+            'report' => 'Tiket manager',
+            'hotel' => 'Hotel 88 Kedungsari',
+            'description' => 'Tiket yang dipin manager.',
+            'status' => 'baru',
+            'reported_at' => now()->subHours(2),
+        ]);
+
+        $this->actingAs($employee)
+            ->from(route('employee.tickets.index', ['sort' => 'newest']))
+            ->patch(route('employee.tickets.pin', $oldTicket))
+            ->assertRedirect(route('employee.tickets.index', ['sort' => 'newest']));
+
+        $this->assertTrue($oldTicket->fresh()->is_pinned);
+
+        $this->actingAs($employee)
+            ->get(route('employee.tickets.index', ['sort' => 'newest']))
+            ->assertOk()
+            ->assertSeeInOrder(['Tiket lama dipin', 'Tiket baru biasa']);
+
+        $this->actingAs($support)
+            ->patch(route('support.tickets.pin', $oldTicket))
+            ->assertRedirect();
+
+        $this->assertFalse($oldTicket->fresh()->is_pinned);
+
+        $this->actingAs($manager)
+            ->patch(route('manager.tickets.pin', $managerTicket))
+            ->assertRedirect();
+
+        $this->assertTrue($managerTicket->fresh()->is_pinned);
+    }
+
     public function test_access_point_sorting_works_for_support_and_manager(): void
     {
         $support = User::factory()->create([

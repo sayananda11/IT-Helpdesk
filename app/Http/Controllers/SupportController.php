@@ -150,9 +150,7 @@ class SupportController extends Controller
             'is_pinned' => ! $ticket->is_pinned,
         ]);
 
-        return redirect()
-            ->route($this->routeName('tickets.index'))
-            ->with('status', $ticket->is_pinned ? 'Tiket berhasil dipin.' : 'Pin tiket berhasil dilepas.');
+        return back()->with('status', $ticket->is_pinned ? 'Tiket berhasil dipin.' : 'Pin tiket berhasil dilepas.');
     }
 
     public function plotTicket(Request $request, Ticket $ticket): RedirectResponse
