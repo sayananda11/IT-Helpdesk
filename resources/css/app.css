@@ -786,7 +786,8 @@ body.sidebar-expanded .side-link span {
 }
 
 .filter-row {
-    justify-content: space-between;
+    justify-content: flex-start;
+    flex-wrap: wrap;
     gap: 16px;
     margin-bottom: 32px;
 }
@@ -1010,6 +1011,10 @@ body.sidebar-expanded .side-link span {
     background: var(--danger);
 }
 
+.status-pill.overdue {
+    background: #b42318;
+}
+
 .notice-list p {
     min-height: 52px;
     margin: 0;
@@ -1071,7 +1076,7 @@ body.sidebar-expanded .side-link span {
     text-decoration: none;
 }
 
-.pic-ticket-codes a:hover {
+.pic-ticket-codes a:not(.ticket-id-priority):hover {
     border-color: var(--primary);
     background: #eef4f7;
 }
@@ -1363,6 +1368,108 @@ body.sidebar-expanded .side-link span {
     background: #12d83d;
 }
 
+.table-status.overdue,
+.detail-status.overdue {
+    background: #b42318;
+}
+
+.table-priority,
+.detail-priority {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 28px;
+    border-radius: 999px;
+    padding: 6px 10px;
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.78rem;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.detail-priority {
+    min-width: 170px;
+    min-height: 40px;
+    font-size: 0.88rem;
+}
+
+.table-priority.p1,
+.detail-priority.p1 {
+    background: #b42318;
+}
+
+.table-priority.p2,
+.detail-priority.p2 {
+    background: #d97706;
+}
+
+.table-priority.p3,
+.detail-priority.p3 {
+    background: #0c8ce9;
+}
+
+.table-priority.p4,
+.detail-priority.p4 {
+    background: #64748b;
+}
+
+.ticket-id-priority {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    min-height: 30px;
+    border-radius: 999px;
+    padding: 6px 10px;
+    color: #fff;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.ticket-id-priority.p1 {
+    background: #b42318;
+}
+
+.ticket-id-priority.p2 {
+    background: #d97706;
+}
+
+.ticket-id-priority.p3 {
+    background: #0c8ce9;
+}
+
+.ticket-id-priority.p4 {
+    background: #64748b;
+}
+
+.pic-ticket-codes a.ticket-id-priority {
+    gap: 6px;
+    min-width: auto;
+    min-height: 28px;
+    border-color: transparent;
+    color: #fff;
+    font-size: 0.76rem;
+    padding: 5px 9px;
+}
+
+.pic-ticket-codes a.ticket-id-priority:hover {
+    filter: brightness(0.95);
+}
+
+.pic-ticket-codes a.ticket-id-priority.is-overdue {
+    outline: 2px solid #ef4444;
+    outline-offset: 2px;
+}
+
+.pic-ticket-codes a.ticket-id-priority small {
+    color: inherit;
+    font-size: 0.66rem;
+    font-weight: 900;
+    line-height: 1;
+}
+
 .table-icon-btn {
     width: 40px;
     height: 40px;
@@ -1571,6 +1678,182 @@ body.sidebar-expanded .side-link span {
     justify-content: flex-start;
 }
 
+.ticket-status-journey {
+    width: min(1320px, 100%);
+    margin: 0 auto 16px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
+    gap: 18px;
+}
+
+.ticket-status-step {
+    position: relative;
+    min-height: 58px;
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    border: 1px solid #cbd6e4;
+    border-radius: 8px;
+    background: #eef4f7;
+    color: #6b7a90;
+    padding: 10px 12px;
+    font-weight: 900;
+}
+
+.ticket-status-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 29px;
+    left: calc(100% + 4px);
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: #8da0b7;
+    box-shadow: 12px 0 0 #8da0b7;
+}
+
+.ticket-status-step-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ticket-status-step.baru {
+    border-color: #bcd0ff;
+    background: #eef4ff;
+    color: #2f5edb;
+}
+
+.ticket-status-step.proses {
+    border-color: #f3d57c;
+    background: #fff8dc;
+    color: #946900;
+}
+
+.ticket-status-step.konfirmasi {
+    border-color: #a8d8ff;
+    background: #edf8ff;
+    color: #0969ad;
+}
+
+.ticket-status-step.selesai {
+    border-color: #afe7bd;
+    background: #edfff1;
+    color: #10812d;
+}
+
+.ticket-status-step span {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: #d7e1ec;
+    color: #63748a;
+    flex: 0 0 auto;
+}
+
+.ticket-status-step.baru span {
+    background: #5b83ff;
+    color: #fff;
+}
+
+.ticket-status-step.proses span {
+    background: #dbb955;
+    color: #fff;
+}
+
+.ticket-status-step.konfirmasi span {
+    background: #0c8ce9;
+    color: #fff;
+}
+
+.ticket-status-step.selesai span {
+    background: #12a837;
+    color: #fff;
+}
+
+.ticket-status-step.inactive {
+    border-color: #d1d5db;
+    background: #f3f4f6;
+    color: #6b7280;
+    opacity: 1;
+    box-shadow: none;
+}
+
+.ticket-status-step.inactive span {
+    background: #9ca3af;
+    color: #fff;
+}
+
+.ticket-status-step.active {
+    background: #fff;
+    box-shadow: 0 12px 26px rgba(0, 32, 72, 0.1);
+}
+
+.ticket-status-step small {
+    display: block;
+    margin-top: 5px;
+    font-size: 0.78rem;
+    font-weight: 900;
+}
+
+.ticket-overdue-note {
+    width: min(1320px, 100%);
+    margin: -6px auto 16px;
+    border: 1px solid #f2b8b5;
+    border-radius: 8px;
+    background: #fff1f0;
+    color: #9f1d18;
+    padding: 10px 14px;
+    font-weight: 900;
+}
+
+.ticket-manager-priority-form {
+    width: min(1320px, 100%);
+    margin: 0 auto 16px;
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #eef4f7;
+    padding: 12px;
+}
+
+.ticket-manager-priority-form label {
+    display: grid;
+    gap: 5px;
+    color: var(--primary);
+    font-size: 0.9rem;
+    font-weight: 900;
+}
+
+.ticket-manager-priority-form select {
+    min-height: 40px;
+    border: 1px solid #cbd6e4;
+    border-radius: 7px;
+    background: #fff;
+    color: var(--primary);
+    padding: 6px 10px;
+    font-weight: 800;
+}
+
+@media (max-width: 720px) {
+    .ticket-status-journey {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ticket-status-step:not(:last-child)::after {
+        display: none;
+    }
+
+    .ticket-manager-priority-form {
+        grid-template-columns: 1fr;
+    }
+}
+
 .detail-status {
     min-width: 180px;
     text-align: center;
@@ -1592,6 +1875,111 @@ body.sidebar-expanded .side-link span {
 
 .detail-status.new {
     background: #5b83ff;
+}
+
+.ticket-progress-panel {
+    width: min(1320px, 100%);
+    margin: 16px auto 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #eef4f7;
+    padding: 16px;
+}
+
+.ticket-progress-header h3 {
+    margin: 0 0 12px;
+    color: var(--primary);
+    font-size: 1.25rem;
+    font-weight: 900;
+}
+
+.ticket-progress-form {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.ticket-progress-form label {
+    display: grid;
+    gap: 6px;
+    color: var(--primary);
+    font-weight: 900;
+}
+
+.ticket-progress-form textarea {
+    width: 100%;
+    border: 0;
+    border-radius: 8px;
+    background: #fff;
+    padding: 10px 12px;
+    color: var(--primary);
+    resize: vertical;
+}
+
+.ticket-progress-inline {
+    display: grid;
+    gap: 10px;
+}
+
+.ticket-progress-list {
+    display: grid;
+}
+
+.ticket-progress-item {
+    border-top: 1px solid #d6e1ea;
+    background: transparent;
+    padding: 10px 0 0;
+}
+
+.ticket-progress-item:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.ticket-progress-item time {
+    display: block;
+    color: #64748b;
+    font-size: 0.82rem;
+    font-weight: 900;
+}
+
+.ticket-progress-item p,
+.ticket-progress-empty {
+    margin: 6px 0 0;
+    color: #30445c;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.hotel-ticket-list {
+    display: grid;
+    gap: 10px;
+    padding: 18px 22px;
+}
+
+.hotel-ticket-row {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    border-bottom: 1px solid #e5ebf1;
+    color: var(--primary);
+    font-weight: 900;
+}
+
+.hotel-ticket-row:last-child {
+    border-bottom: 0;
+}
+
+.hotel-ticket-row strong {
+    min-width: 42px;
+    min-height: 34px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
 }
 
 .detail-chat-btn,
@@ -3830,6 +4218,16 @@ body.sidebar-expanded .chat-unread-dot {
 }
 
 .support-activity-manager input {
+    min-height: 38px;
+    border: 1px solid #cbd6e4;
+    border-radius: 7px;
+    background: #fff;
+    color: var(--primary);
+    padding: 6px 10px;
+    font-weight: 800;
+}
+
+.support-activity-manager select {
     min-height: 38px;
     border: 1px solid #cbd6e4;
     border-radius: 7px;

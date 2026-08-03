@@ -9,18 +9,20 @@
             </div>
         </div>
         <div class="detail-actions-top">
-            <span class="detail-status {{ $ticket->statusClass() }}">{{ $ticket->statusLabel() }}</span>
+            <span class="detail-priority {{ $ticket->priorityClass() }}">{{ $ticket->priorityLabel() }}</span>
             @if ($ticket->assigned_to)
                 <a class="detail-chat-btn" href="{{ route('employee.chat', ['ticket' => $ticket->ticket_code, 'support_id' => $ticket->assigned_to]) }}" title="Chat"><svg class="icon"><use href="#icon-chat"></use></svg></a>
             @else
                 <span class="detail-chat-btn disabled" title="Belum ada IT Support"><svg class="icon"><use href="#icon-chat"></use></svg></span>
             @endif
         </div>
+        @include('partials.ticket-status-journey', ['ticket' => $ticket])
 
         <div class="employee-detail-card readonly-detail" aria-label="Detail tiket readonly">
             <div class="form-grid two-col">
                 <label>ID Tiket<input type="text" value="#{{ $ticket->ticket_code }}" readonly></label>
                 <label>Laporan<input type="text" value="{{ $ticket->report }}" readonly></label>
+                <label>Prioritas<input type="text" value="{{ $ticket->priorityLabel() }} ({{ $ticket->prioritySlaLabel() }})" readonly></label>
                 <label>Pembuat<input type="text" value="{{ $ticket->reporter?->name }}" readonly></label>
                 <label>Hotel<input type="text" value="{{ $ticket->hotel }}" readonly></label>
                 <label>Tanggal<input type="text" value="{{ $ticket->reported_at?->format('d - m - Y') }}" readonly></label>

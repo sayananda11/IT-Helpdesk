@@ -13,6 +13,8 @@ use App\Models\Sparepart;
 use App\Models\SparepartHistory;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
+use App\Models\TicketProgressNote;
+use App\Models\TicketReportCategory;
 use App\Models\TicketSparepartUsage;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -160,6 +162,13 @@ class DatabaseSeeder extends Seeder
             ReportActivity::updateOrCreate(['name' => $activity], ['name' => $activity]);
         }
 
+        foreach (TicketReportCategory::defaultOptions() as $category) {
+            TicketReportCategory::updateOrCreate(
+                ['name' => $category['name']],
+                ['priority' => $category['priority']],
+            );
+        }
+
         $spareparts = [
             ['hotel' => 'Hotel 88 Embong Malang', 'name' => 'Keyboard USB', 'type' => 'Peripheral', 'stock' => 7, 'unit' => 'pcs'],
             ['hotel' => 'Hotel 88 Embong Malang', 'name' => 'Mouse Wireless', 'type' => 'Peripheral', 'stock' => 9, 'unit' => 'pcs'],
@@ -253,11 +262,19 @@ class DatabaseSeeder extends Seeder
                     'status' => 'selesai',
                     'is_pinned' => $ticketData['is_pinned'],
                     'reported_at' => $ticketData['reported_at'],
+                    'processed_at' => $ticketData['reported_at']->copy()->addMinutes(15),
                     'resolved_at' => $ticketData['resolved_at'],
                     'confirmed_at' => $ticketData['confirmed_at'],
                     'deleted_at' => null,
                 ],
             );
+
+            $progressAt = $ticketData['reported_at']->copy()->addMinutes(30);
+            $progressNote = TicketProgressNote::updateOrCreate(
+                ['ticket_id' => $ticket->id, 'user_id' => $support->id, 'note' => 'Pengecekan awal dilakukan. '.$ticketData['action_note']],
+                [],
+            );
+            $progressNote->forceFill(['created_at' => $progressAt, 'updated_at' => $progressAt])->saveQuietly();
 
             HelpdeskNotification::updateOrCreate(
                 ['user_id' => $reporter->id, 'ticket_id' => $ticket->id, 'type' => 'seed-'.$ticket->ticket_code],

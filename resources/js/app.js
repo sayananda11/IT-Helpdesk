@@ -448,13 +448,18 @@ document.querySelectorAll('[data-notification-period]').forEach((select) => {
 
 document.querySelectorAll('[data-dashboard-period]').forEach((select) => {
     const url = select.dataset.url;
+    const hotelSelect = document.querySelector('[data-dashboard-hotel]');
     if (!url) return;
 
-    select.addEventListener('change', async () => {
+    const loadDashboardSummary = async () => {
         const activePane = document.querySelector('.tab-pane.show.active');
         const requestUrl = new URL(url, window.location.origin);
         requestUrl.searchParams.set('period', select.value);
+        if (hotelSelect && hotelSelect.value !== 'all') {
+            requestUrl.searchParams.set('hotel', hotelSelect.value);
+        }
         select.setAttribute('aria-busy', 'true');
+        hotelSelect?.setAttribute('aria-busy', 'true');
 
         try {
             const response = await fetch(requestUrl, {
@@ -478,12 +483,17 @@ document.querySelectorAll('[data-dashboard-period]').forEach((select) => {
                     target.textContent = value;
                 });
             });
+
         } catch {
             select.value = select.value === 'week' ? 'month' : 'week';
         } finally {
             select.removeAttribute('aria-busy');
+            hotelSelect?.removeAttribute('aria-busy');
         }
-    });
+    };
+
+    select.addEventListener('change', loadDashboardSummary);
+    hotelSelect?.addEventListener('change', loadDashboardSummary);
 });
 
 document.querySelectorAll('[data-support-filter-toggle]').forEach((button) => {

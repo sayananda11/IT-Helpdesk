@@ -2,7 +2,24 @@
 
 @section('content')
     <section class="employee-form-page support-ticket-form-page">
+        @php($isManager = auth()->user()?->role === 'manager')
         <h2>Buat Tiket</h2>
+        @if ($isManager)
+            <form class="support-activity-manager report-form-activity-manager" method="POST" action="{{ route('manager.tickets.report-categories.store') }}">
+                @csrf
+                <label>Tambah Pilihan Laporan
+                    <input type="text" name="name" value="{{ old('name') }}" placeholder="Nama laporan tiket" required>
+                </label>
+                <label>Prioritas
+                    <select name="priority" required>
+                        @foreach (\App\Models\Ticket::PRIORITIES as $code => $priority)
+                            <option value="{{ $code }}" @selected(old('priority') === $code)>{{ $priority['label'] }} - {{ $priority['sla'] }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <button class="btn btn-primary support-card-action" type="submit">Tambah</button>
+            </form>
+        @endif
         <form id="supportCreateTicketForm" class="employee-form-card" method="POST" action="{{ route($routePrefix.'.tickets.store') }}">
             @csrf
             <div class="form-grid two-col ticket-create-info">
@@ -16,7 +33,15 @@
                 <label>Tanggal<input type="date" name="reported_at" value="{{ old('reported_at', now()->toDateString()) }}" required></label>
             </div>
             <div class="ticket-create-issue">
-                <label>Laporan<input type="text" name="report" value="{{ old('report') }}" required></label>
+                <label>Laporan
+                    <select name="report" required>
+                        @foreach ($reportCategories as $category)
+                            <option value="{{ $category['name'] }}" @selected(old('report') === $category['name'])>
+                                {{ $category['name'] }} - {{ $category['priority_label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
                 <label>Deskripsi<textarea name="description" rows="8" required>{{ old('description') }}</textarea></label>
             </div>
         </form>

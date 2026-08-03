@@ -35,6 +35,7 @@
                         <option value="proses" @selected(($filters['status'] ?? '') === 'proses')>Proses</option>
                         <option value="konfirmasi" @selected(($filters['status'] ?? '') === 'konfirmasi')>Konfirmasi</option>
                         <option value="selesai" @selected(($filters['status'] ?? '') === 'selesai')>Selesai</option>
+                        <option value="overdue" @selected(($filters['status'] ?? '') === 'overdue')>Overdue</option>
                         <option value="batal" @selected(($filters['status'] ?? '') === 'batal')>Batal</option>
                     </select>
                     <div class="support-filter-actions">
@@ -73,7 +74,7 @@
                     @forelse ($tickets as $ticket)
                         <tr data-table-search-row>
                             <td>{{ ($tickets->firstItem() ?? 1) + $loop->index }}</td>
-                            <td>#{{ $ticket->ticket_code }}</td>
+                            <td><span class="ticket-id-priority {{ $ticket->priorityClass() }}">#{{ $ticket->ticket_code }}</span></td>
                             <td>{{ $ticket->reporter?->name ?? '-' }}</td>
                             <td class="text-center">{{ $ticket->hotel }}</td>
                             <td>{{ $ticket->department }}</td>
@@ -83,9 +84,9 @@
                             <td>
                                 <div class="support-row-actions">
                                     @php($canConfirmOwnTicket = $ticket->status === 'konfirmasi' && $ticket->user_id === auth()->id())
-                                    @php($canHandle = ($ticket->status === 'baru' && ! $ticket->assigned_to) || $ticket->assigned_to === auth()->id() || $canConfirmOwnTicket)
+                                    @php($canHandle = (in_array($ticket->status, ['baru', 'overdue'], true) && ! $ticket->assigned_to) || $ticket->assigned_to === auth()->id() || $canConfirmOwnTicket)
                                     @php($actionDisabled = in_array($ticket->status, ['batal', 'selesai'], true) || ($ticket->status === 'konfirmasi' && ! $canConfirmOwnTicket) || ! $canHandle)
-                                    @php($plotDisabled = $ticket->status !== 'baru' || (bool) $ticket->assigned_to)
+                                    @php($plotDisabled = ! in_array($ticket->status, ['baru', 'overdue'], true) || (bool) $ticket->assigned_to)
                                     @if ($isManager)
                                         @if ($plotDisabled)
                                             <span class="table-icon-btn manager-plot-btn disabled" title="Tiket sudah ditangani dan tidak dapat diplot ulang" aria-disabled="true"><svg class="icon"><use href="#icon-users"></use></svg></span>

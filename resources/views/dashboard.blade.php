@@ -138,6 +138,17 @@
                             <option value="month" @selected(($period ?? 'month') === 'month')>Per Bulan</option>
                         </select>
                     </div>
+                    @if (in_array($activeRole, ['support', 'manager'], true))
+                        <div class="filter-dropdown">
+                            <label for="hotelFilter">Hotel</label>
+                            <select id="hotelFilter" name="hotel" data-dashboard-hotel>
+                                <option value="all" @selected(blank($selectedHotel ?? null))>Semua Hotel</option>
+                                @foreach (($dashboardHotels ?? collect()) as $hotel)
+                                    <option value="{{ $hotel->id }}" @selected(($selectedHotel ?? null) === $hotel->id)>{{ $hotel->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                 </section>
 
                 <div class="tab-content">
@@ -225,7 +236,16 @@
                                             @if ($pic->assignedTickets->isNotEmpty())
                                                 <div class="pic-ticket-codes" aria-label="Kode tiket aktif {{ $pic->name }}">
                                                     @foreach ($pic->assignedTickets as $ticket)
-                                                        <a href="{{ route('manager.tickets.show', $ticket) }}" title="{{ $ticket->report }}">#{{ $ticket->ticket_code }}</a>
+                                                        <a
+                                                            class="ticket-id-priority {{ $ticket->priorityClass() }} {{ $ticket->status === 'overdue' ? 'is-overdue' : '' }}"
+                                                            href="{{ route('manager.tickets.show', $ticket) }}"
+                                                            title="{{ $ticket->report }} - {{ $ticket->priorityLabel() }} - {{ $ticket->statusLabel() }}"
+                                                        >
+                                                            #{{ $ticket->ticket_code }}
+                                                            @if ($ticket->status === 'overdue')
+                                                                <small>Overdue</small>
+                                                            @endif
+                                                        </a>
                                                     @endforeach
                                                 </div>
                                             @endif
@@ -235,6 +255,7 @@
                                     @endforelse
                                 </div>
                             </section>
+
                         </div>
                     </section>
 

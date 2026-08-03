@@ -33,6 +33,7 @@
                             <option value="proses" @selected(($filters['status'] ?? '') === 'proses')>Proses</option>
                             <option value="konfirmasi" @selected(($filters['status'] ?? '') === 'konfirmasi')>Konfirmasi</option>
                             <option value="selesai" @selected(($filters['status'] ?? '') === 'selesai')>Selesai</option>
+                            <option value="overdue" @selected(($filters['status'] ?? '') === 'overdue')>Overdue</option>
                             <option value="batal" @selected(($filters['status'] ?? '') === 'batal')>Batal</option>
                         </select>
                         <div class="support-filter-actions">
@@ -78,7 +79,7 @@
                         @forelse ($tickets as $ticket)
                             <tr data-table-search-row>
                                 <td>{{ $tickets->firstItem() + $loop->index }}</td>
-                                <td>#{{ $ticket->ticket_code }}</td>
+                                <td><span class="ticket-id-priority {{ $ticket->priorityClass() }}">#{{ $ticket->ticket_code }}</span></td>
                                 <td>{{ $ticket->report }}</td>
                                 <td>{{ $ticket->reported_at?->format('d - m - Y') }}</td>
                                 <td>{{ $ticket->description }}</td>

@@ -17,6 +17,8 @@ use App\Models\Sparepart;
 use App\Models\SparepartHistory;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
+use App\Models\TicketProgressNote;
+use App\Models\TicketReportCategory;
 use App\Models\TicketSparepartUsage;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +39,7 @@ class SupportController extends Controller
     public function tickets(Request $request): View
     {
         $this->authorizeSupport();
+        Ticket::markOverdueTickets();
 
         $sort = $request->query('sort', 'newest') === 'oldest' ? 'oldest' : 'newest';
         $search = $request->query('search', '');
@@ -90,6 +93,7 @@ class SupportController extends Controller
 
         return view('support.tickets.create', [
             'hotels' => $this->hotels(),
+            'reportCategories' => TicketReportCategory::options(),
         ]);
     }
 
@@ -125,9 +129,12 @@ class SupportController extends Controller
     public function ticketDetail(Ticket $ticket): View
     {
         $this->authorizeTicketVisibility($ticket);
+        Ticket::markOverdueTickets();
+        $ticket->refresh();
 
         return view('support.tickets.show', [
-            'ticket' => $ticket->load(['reporter', 'assignee']),
+            'ticket' => $ticket->load(['reporter', 'assignee', 'progressNotes.user']),
+            'reportCategories' => TicketReportCategory::options(),
         ]);
     }
 
@@ -136,8 +143,9 @@ class SupportController extends Controller
         $this->authorizeTicketHandler($ticket);
 
         return view('support.tickets.action', [
-            'ticket' => $ticket->load(['reporter', 'assignee']),
+            'ticket' => $ticket->load(['reporter', 'assignee', 'progressNotes']),
             'hotels' => $this->hotels(),
+            'reportCategories' => TicketReportCategory::options(),
             'spareparts' => Sparepart::query()->orderByHotelName()->orderBy('name')->get(),
         ]);
     }
@@ -157,7 +165,7 @@ class SupportController extends Controller
     {
         abort_unless($request->user()?->role === 'manager', 403);
 
-        if ($ticket->assigned_to || $ticket->status !== 'baru') {
+        if ($ticket->assigned_to || ! in_array($ticket->status, ['baru', 'overdue'], true)) {
             return redirect()
                 ->route($this->routeName('tickets.index'))
                 ->withErrors(['ticket' => "Tiket #{$ticket->ticket_code} sudah ditangani dan tidak dapat diplot ulang."]);
@@ -172,6 +180,7 @@ class SupportController extends Controller
         $ticket->update([
             'assigned_to' => $support->id,
             'status' => $ticket->status === 'baru' ? 'proses' : $ticket->status,
+            'processed_at' => $ticket->processed_at ?? now(),
         ]);
 
         $message = $validated['note'] ?: 'Segera dikerjakan.';
@@ -204,7 +213,7 @@ class SupportController extends Controller
         }
 
         return redirect()
-            ->route($this->routeName('tickets.index'))
+            ->route($this->routeName('tickets.action'), $ticket)
             ->with('status', "Tiket #{$ticket->ticket_code} berhasil dibatalkan.");
     }
 
@@ -218,10 +227,11 @@ class SupportController extends Controller
             'action_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if ($ticket->status === 'baru') {
+        if (in_array($ticket->status, ['baru', 'overdue'], true) && ! $ticket->assigned_to) {
             $ticket->update([
                 'assigned_to' => $request->user()->id,
                 'status' => 'proses',
+                'processed_at' => $ticket->processed_at ?? now(),
             ]);
 
             if ($ticket->reporter && $ticket->reporter->id !== $request->user()->id) {
@@ -229,7 +239,7 @@ class SupportController extends Controller
             }
 
             return redirect()
-                ->route($this->routeName('tickets.show'), $ticket)
+                ->route($this->routeName('tickets.action'), $ticket)
                 ->with('status', "Tiket #{$ticket->ticket_code} masuk proses.");
         }
 
@@ -247,17 +257,18 @@ class SupportController extends Controller
             }
 
             return redirect()
-                ->route($this->routeName('tickets.show'), $ticket)
+                ->route($this->routeName('tickets.action'), $ticket)
                 ->with('status', "Tiket #{$ticket->ticket_code} berhasil dikonfirmasi selesai.");
         }
 
-        abort_unless($ticket->status === 'proses', 403);
+        abort_unless(in_array($ticket->status, ['proses', 'overdue'], true), 403);
 
         $this->consumeTicketSpareparts($ticket, $validated['spareparts'] ?? []);
 
         $ticket->update([
             'status' => 'konfirmasi',
             'action_note' => $validated['action_note'] ?? $ticket->action_note,
+            'processed_at' => $ticket->processed_at ?? now(),
             'resolved_at' => now(),
         ]);
 
@@ -266,10 +277,67 @@ class SupportController extends Controller
         }
 
         return redirect()
-            ->route($this->routeName('tickets.show'), $ticket)
+            ->route($this->routeName('tickets.action'), $ticket)
             ->with('status', $ticket->user_id === $request->user()->id
                 ? "Tiket #{$ticket->ticket_code} siap dikonfirmasi selesai."
                 : "Tiket #{$ticket->ticket_code} dikirim untuk konfirmasi pembuat tiket.");
+    }
+
+    public function storeTicketProgressNote(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorizeSupport();
+        abort_unless(in_array($ticket->status, ['proses', 'overdue'], true), 403);
+        abort_unless($request->user()->role === 'manager' || $ticket->assigned_to === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:2000'],
+        ]);
+
+        TicketProgressNote::create([
+            'ticket_id' => $ticket->id,
+            'user_id' => $request->user()->id,
+            'note' => trim($validated['note']),
+        ]);
+
+        if ($ticket->reporter && $ticket->reporter->id !== $request->user()->id) {
+            $this->notify($ticket->reporter, $ticket, 'ticket_progress_note', 'Update proses tiket', "Tiket #{$ticket->ticket_code} mendapat keterangan proses baru dari {$request->user()->name}.");
+        }
+
+        return back()->with('status', 'Keterangan proses tiket berhasil disimpan.');
+    }
+
+    public function updateTicketReportPriority(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorizeManager();
+
+        $validated = $request->validate([
+            'report' => ['required', 'string', 'max:255', Rule::in(TicketReportCategory::options()->pluck('name')->all())],
+            'priority_override' => ['required', Rule::in(array_keys(Ticket::PRIORITIES))],
+        ]);
+
+        $ticket->update([
+            'report' => $validated['report'],
+            'priority_override' => $validated['priority_override'],
+        ]);
+
+        return back()->with('status', 'Laporan dan prioritas tiket berhasil diperbarui.');
+    }
+
+    public function storeTicketReportCategory(Request $request): RedirectResponse
+    {
+        $this->authorizeManager();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('ticket_report_categories', 'name')],
+            'priority' => ['required', Rule::in(array_keys(Ticket::PRIORITIES))],
+        ]);
+
+        TicketReportCategory::create([
+            'name' => trim($validated['name']),
+            'priority' => $validated['priority'],
+        ]);
+
+        return back()->with('status', 'Pilihan laporan tiket berhasil ditambahkan.');
     }
 
     public function maintenance(): View
@@ -737,6 +805,7 @@ class SupportController extends Controller
     public function chat(Request $request): View
     {
         $this->authorizeSupport();
+        Ticket::markOverdueTickets();
 
         $user = $request->user();
         $isManager = $user->role === 'manager';
@@ -777,7 +846,7 @@ class SupportController extends Controller
                 ->when(! $isManager, fn ($query) => $query->where('assigned_to', $user->id))
                 ->when($request->query('ticket'), fn ($query, string $ticket) => $query->where('ticket_code', $ticket))
                 ->when(! $request->query('ticket'), fn ($query) => $query
-                    ->orderByRaw("CASE WHEN status = 'proses' THEN 0 ELSE 1 END")
+                    ->orderByRaw("CASE WHEN status IN ('proses', 'overdue') THEN 0 ELSE 1 END")
                     ->latest('reported_at'))
                 ->with('reporter')
                 ->first();
@@ -803,7 +872,7 @@ class SupportController extends Controller
             'messages' => $messages,
             'chatMode' => $chatMode,
             'canSendTicketMessage' => $selectedTicket
-                && $selectedTicket->status === 'proses'
+                && in_array($selectedTicket->status, ['proses', 'overdue'], true)
                 && ($isManager || $selectedTicket->assigned_to === $user->id),
         ]);
     }
@@ -847,7 +916,7 @@ class SupportController extends Controller
         ]);
 
         $ticket = Ticket::where('ticket_code', $validated['ticket'])->firstOrFail();
-        abort_unless($ticket->status === 'proses', 403);
+        abort_unless(in_array($ticket->status, ['proses', 'overdue'], true), 403);
         abort_unless($request->user()->role === 'manager' || $ticket->assigned_to === $request->user()->id, 403);
         $employee = User::whereIn('role', ['employee', 'manager'])->findOrFail($validated['employee_id']);
         abort_unless($ticket->user_id === $employee->id, 403);
@@ -1294,9 +1363,10 @@ class SupportController extends Controller
         $this->authorizeSupport();
 
         abort_unless(
-            ($ticket->status === 'baru' && $ticket->assigned_to === null)
+            (in_array($ticket->status, ['baru', 'overdue'], true) && $ticket->assigned_to === null)
                 || $ticket->assigned_to === auth()->id()
-                || $this->canConfirmInternalTicket($ticket, auth()->user()),
+                || $this->canConfirmInternalTicket($ticket, auth()->user())
+                || in_array($ticket->status, ['batal', 'selesai'], true),
             403,
         );
     }

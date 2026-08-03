@@ -17,7 +17,15 @@
                 <label>Tanggal<input type="date" name="reported_at" value="{{ old('reported_at', now()->toDateString()) }}" required></label>
             </div>
             <div class="ticket-create-issue">
-                <label>Laporan<input type="text" name="report" value="{{ old('report') }}" required></label>
+                <label>Laporan
+                    <select name="report" required>
+                        @foreach ($reportCategories as $category)
+                            <option value="{{ $category['name'] }}" @selected(old('report') === $category['name'])>
+                                {{ $category['name'] }} - {{ $category['priority_label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
                 <label>Deskripsi<textarea name="description" rows="8" required>{{ old('description') }}</textarea></label>
             </div>
         </form>

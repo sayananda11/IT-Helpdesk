@@ -66,6 +66,79 @@ class ExampleTest extends TestCase
             ->assertSee('Kelola Akun');
     }
 
+    public function test_dashboard_ticket_summary_can_be_filtered_by_hotel(): void
+    {
+        $manager = User::factory()->create([
+            'role' => 'manager',
+        ]);
+        $hotelA = Hotel::create([
+            'name' => 'Hotel Filter A',
+            'is_active' => true,
+        ]);
+        $hotelB = Hotel::create([
+            'name' => 'Hotel Filter B',
+            'is_active' => true,
+        ]);
+
+        Ticket::create([
+            'ticket_code' => 'T1',
+            'user_id' => $manager->id,
+            'report' => 'PC down',
+            'department' => 'IT',
+            'hotel' => $hotelA->name,
+            'hotel_id' => $hotelA->id,
+            'description' => 'PC tidak menyala.',
+            'status' => 'baru',
+            'reported_at' => now(),
+        ]);
+        Ticket::create([
+            'ticket_code' => 'T2',
+            'user_id' => $manager->id,
+            'report' => 'Instalasi aplikasi',
+            'department' => 'IT',
+            'hotel' => $hotelA->name,
+            'hotel_id' => $hotelA->id,
+            'description' => 'Instal aplikasi standar.',
+            'status' => 'selesai',
+            'reported_at' => now(),
+            'resolved_at' => now(),
+        ]);
+        Ticket::create([
+            'ticket_code' => 'T3',
+            'user_id' => $manager->id,
+            'report' => 'Kendala aplikasi',
+            'department' => 'IT',
+            'hotel' => $hotelB->name,
+            'hotel_id' => $hotelB->id,
+            'description' => 'Aplikasi lambat.',
+            'status' => 'proses',
+            'reported_at' => now(),
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Semua Hotel')
+            ->assertSee($hotelA->name)
+            ->assertSee($hotelB->name);
+
+        $this->actingAs($manager)
+            ->getJson(route('dashboard.ticket-summary', ['period' => 'month']))
+            ->assertOk()
+            ->assertJsonPath('stats.total', 3)
+            ->assertJsonPath('stats.new', 1)
+            ->assertJsonPath('stats.done', 1)
+            ->assertJsonPath('stats.process', 1);
+
+        $this->actingAs($manager)
+            ->getJson(route('dashboard.ticket-summary', ['period' => 'month', 'hotel' => $hotelA->id]))
+            ->assertOk()
+            ->assertJsonPath('stats.total', 2)
+            ->assertJsonPath('stats.new', 1)
+            ->assertJsonPath('stats.done', 1)
+            ->assertJsonPath('stats.process', 0);
+    }
+
     public function test_manager_and_support_sidebar_items_follow_requested_order(): void
     {
         $manager = User::factory()->create([
@@ -523,7 +596,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($support)
             ->patch(route('support.tickets.confirm', $ticket))
-            ->assertRedirect(route('support.tickets.show', $ticket));
+            ->assertRedirect(route('support.tickets.action', $ticket));
 
         $this->assertDatabaseHas('helpdesk_notifications', [
             'user_id' => $employee->id,
@@ -764,7 +837,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($handler)
             ->patch(route('support.tickets.confirm', $ticket))
-            ->assertRedirect(route('support.tickets.show', $ticket));
+            ->assertRedirect(route('support.tickets.action', $ticket));
 
         $ticket->refresh();
         $this->assertSame($handler->id, $ticket->assigned_to);
@@ -779,7 +852,7 @@ class ExampleTest extends TestCase
                 'action_note' => 'Router sudah kembali normal.',
                 'spareparts' => [$sparepart->id => 2],
             ])
-            ->assertRedirect(route('support.tickets.show', $ticket));
+            ->assertRedirect(route('support.tickets.action', $ticket));
 
         $ticket->refresh();
         $this->assertSame('konfirmasi', $ticket->status);
@@ -806,7 +879,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($manager)
             ->patch(route('manager.tickets.confirm', $ticket))
-            ->assertRedirect(route('manager.tickets.show', $ticket));
+            ->assertRedirect(route('manager.tickets.action', $ticket));
 
         $ticket->refresh();
         $this->assertSame('selesai', $ticket->status);
@@ -992,7 +1065,7 @@ class ExampleTest extends TestCase
 
             $this->actingAs($creator)
                 ->patch(route($prefix.'.tickets.confirm', $ticket))
-                ->assertRedirect(route($prefix.'.tickets.show', $ticket));
+                ->assertRedirect(route($prefix.'.tickets.action', $ticket));
 
             $ticket->refresh();
             $this->assertSame('proses', $ticket->status);
@@ -1012,7 +1085,7 @@ class ExampleTest extends TestCase
                 ->patch(route($prefix.'.tickets.confirm', $ticket), [
                     'action_note' => 'Perangkat internal sudah kembali normal.',
                 ])
-                ->assertRedirect(route($prefix.'.tickets.show', $ticket));
+                ->assertRedirect(route($prefix.'.tickets.action', $ticket));
 
             $ticket->refresh();
             $this->assertSame('konfirmasi', $ticket->status);
@@ -1028,7 +1101,7 @@ class ExampleTest extends TestCase
 
             $this->actingAs($creator)
                 ->patch(route($prefix.'.tickets.confirm', $ticket))
-                ->assertRedirect(route($prefix.'.tickets.show', $ticket));
+                ->assertRedirect(route($prefix.'.tickets.action', $ticket));
 
             $ticket->refresh();
             $this->assertSame('selesai', $ticket->status);

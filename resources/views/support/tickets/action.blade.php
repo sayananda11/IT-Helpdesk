@@ -4,8 +4,9 @@
     @php($isManager = auth()->user()?->role === 'manager')
     @php($canConfirmOwnTicket = $ticket->status === 'konfirmasi' && $ticket->user_id === auth()->id())
     @php($actionDisabled = in_array($ticket->status, ['batal', 'selesai'], true) || ($ticket->status === 'konfirmasi' && ! $canConfirmOwnTicket))
-    @php($preProcessDisabled = $ticket->status !== 'proses')
-    @php($resolutionNoteDisabled = $ticket->status !== 'proses')
+    @php($isWorkStatus = in_array($ticket->status, ['proses', 'overdue'], true))
+    @php($preProcessDisabled = ! $isWorkStatus)
+    @php($resolutionNoteDisabled = ! $isWorkStatus)
     @php($chatDisabled = $preProcessDisabled || $ticket->user_id === auth()->id())
 
     <section class="employee-action-page support-ticket-action-page">
@@ -15,13 +16,21 @@
                 <div class="action-card-header">
                     <span>Tiket - #{{ $ticket->ticket_code }}</span>
                 </div>
+                @include('partials.ticket-status-journey', [
+                    'ticket' => $ticket,
+                    'canUpdateProgress' => $isWorkStatus && ($isManager || $ticket->assigned_to === auth()->id()),
+                ])
+                @include('partials.ticket-manager-priority-form', ['ticket' => $ticket, 'reportCategories' => $reportCategories ?? collect()])
                 <div class="form-grid two-col">
+                    <label>ID Tiket<input type="text" value="#{{ $ticket->ticket_code }}" readonly></label>
+                    <label>Prioritas<input type="text" value="{{ $ticket->priorityLabel() }} ({{ $ticket->prioritySlaLabel() }})" readonly></label>
                     <label>Pembuat<input type="text" value="{{ $ticket->reporter?->name }}" readonly></label>
                     <label>Laporan<input type="text" value="{{ $ticket->report }}" readonly></label>
-                    <label>Tanggal<input type="text" value="{{ $ticket->reported_at?->format('d - m - Y') }}" readonly></label>
-                    <label>Jam<input type="text" value="{{ $ticket->reported_at?->format('H:i') }}" readonly></label>
-                    <label>Department<input type="text" value="{{ $ticket->department }}" readonly></label>
                     <label>Hotel<input type="text" value="{{ $ticket->hotel }}" readonly></label>
+                    <label>Tanggal<input type="text" value="{{ $ticket->reported_at?->format('d - m - Y') }}" readonly></label>
+                    <label>Department<input type="text" value="{{ $ticket->department }}" readonly></label>
+                    <label>Jam<input type="text" value="{{ $ticket->reported_at?->format('H:i') }}" readonly></label>
+                    <label>Tim IT Yang Bertugas<input type="text" value="{{ $ticket->assignee?->name ?? 'Belum ditugaskan' }}" readonly></label>
                 </div>
                 <label class="ticket-action-note">
                     Deskripsi Masalah
@@ -49,7 +58,7 @@
                         @csrf
                         @method('PATCH')
                         <input type="hidden" name="action_note" data-ticket-action-note-target>
-                        <button class="btn btn-primary confirm-action {{ $actionDisabled ? 'disabled' : '' }}" type="submit" @disabled($actionDisabled) data-confirm data-confirm-title="Tiket - #{{ $ticket->ticket_code }} {{ $ticket->status === 'baru' ? 'Diproses' : ($canConfirmOwnTicket ? 'Selesai' : 'Telah Ditangani') }}" data-confirm-message="{{ $ticket->status === 'baru' ? 'proses tiket ini?' : ($canConfirmOwnTicket ? 'konfirmasi selesai tiket ini?' : 'konfirmasi tiket ini?') }}" data-confirm-yes="Ya" data-confirm-no="Tidak">{{ $ticket->status === 'baru' ? 'Proses' : ($canConfirmOwnTicket ? 'Konfirmasi Selesai' : 'Konfirmasi') }}</button>
+                        <button class="btn btn-primary confirm-action {{ $actionDisabled ? 'disabled' : '' }}" type="submit" @disabled($actionDisabled) data-confirm data-confirm-title="Tiket - #{{ $ticket->ticket_code }} {{ in_array($ticket->status, ['baru', 'overdue'], true) && ! $ticket->assigned_to ? 'Diproses' : ($canConfirmOwnTicket ? 'Selesai' : 'Telah Ditangani') }}" data-confirm-message="{{ in_array($ticket->status, ['baru', 'overdue'], true) && ! $ticket->assigned_to ? 'proses tiket ini?' : ($canConfirmOwnTicket ? 'konfirmasi selesai tiket ini?' : 'konfirmasi tiket ini?') }}" data-confirm-yes="Ya" data-confirm-no="Tidak">{{ in_array($ticket->status, ['baru', 'overdue'], true) && ! $ticket->assigned_to ? 'Proses' : ($canConfirmOwnTicket ? 'Konfirmasi Selesai' : 'Konfirmasi') }}</button>
                     </form>
                 </div>
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\SupportController;
 use App\Models\HelpdeskNotification;
+use App\Models\Hotel;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +44,8 @@ Route::get('/dashboard/notifications', function () {
 })->middleware('auth')->name('dashboard.notifications');
 
 Route::get('/dashboard/ticket-summary', function () {
+    Ticket::markOverdueTickets();
+
     $user = auth()->user();
     $period = request('period', 'month');
     $period = in_array($period, ['week', 'month'], true) ? $period : 'month';
@@ -50,9 +53,14 @@ Route::get('/dashboard/ticket-summary', function () {
         ? [now()->startOfWeek(), now()->endOfWeek()]
         : [now()->startOfMonth(), now()->endOfMonth()];
     $suffix = $period === 'week' ? 'Minggu Ini' : 'Bulan Ini';
+    $hotelId = request('hotel');
+    $hotelId = is_numeric($hotelId) && Hotel::query()->whereKey((int) $hotelId)->exists()
+        ? (int) $hotelId
+        : null;
 
     $ticketQuery = Ticket::query()
         ->when($user->role === 'employee', fn ($query) => $query->where('user_id', $user->id))
+        ->when($user->role !== 'employee' && $hotelId, fn ($query) => $query->where('hotel_id', $hotelId))
         ->whereBetween('reported_at', $dateRange);
 
     return response()->json([
@@ -60,7 +68,7 @@ Route::get('/dashboard/ticket-summary', function () {
             'new' => (clone $ticketQuery)->where('status', 'baru')->count(),
             'total' => (clone $ticketQuery)->count(),
             'done' => (clone $ticketQuery)->where('status', 'selesai')->count(),
-            'process' => (clone $ticketQuery)->whereIn('status', ['proses', 'konfirmasi'])->count(),
+            'process' => (clone $ticketQuery)->whereIn('status', ['proses', 'konfirmasi', 'overdue'])->count(),
             'cancel' => (clone $ticketQuery)->where('status', 'batal')->count(),
         ],
         'labels' => [
@@ -73,9 +81,15 @@ Route::get('/dashboard/ticket-summary', function () {
 })->middleware('auth')->name('dashboard.ticket-summary');
 
 Route::get('/dashboard', function () {
+    Ticket::markOverdueTickets();
+
     $user = auth()->user();
     $period = request('period', 'month');
     $period = in_array($period, ['week', 'month'], true) ? $period : 'month';
+    $hotelId = request('hotel');
+    $hotelId = is_numeric($hotelId) && Hotel::query()->whereKey((int) $hotelId)->exists()
+        ? (int) $hotelId
+        : null;
     $notificationPeriod = request('notification_period', 'day');
     $notificationPeriod = in_array($notificationPeriod, ['day', 'week', 'month'], true) ? $notificationPeriod : 'day';
     $dateRange = $period === 'week'
@@ -88,6 +102,7 @@ Route::get('/dashboard', function () {
     };
     $ticketQuery = Ticket::query()
         ->when($user->role === 'employee', fn ($query) => $query->where('user_id', $user->id))
+        ->when($user->role !== 'employee' && $hotelId, fn ($query) => $query->where('hotel_id', $hotelId))
         ->whereBetween('reported_at', $dateRange);
     $todayTickets = Ticket::query()
         ->when($user->role === 'employee', fn ($query) => $query->where('user_id', $user->id))
@@ -108,22 +123,23 @@ Route::get('/dashboard', function () {
         ->take(8)
         ->get();
     $supportTicketQuery = Ticket::query()
+        ->when($hotelId, fn ($query) => $query->where('hotel_id', $hotelId))
         ->whereBetween('reported_at', $dateRange);
     $supportTodayTickets = Ticket::query()
         ->whereDate('reported_at', today())
-        ->whereIn('status', ['baru', 'proses', 'konfirmasi'])
+        ->whereIn('status', ['baru', 'proses', 'konfirmasi', 'overdue'])
         ->latest('updated_at')
         ->get();
     $picTickets = User::query()
         ->join('it_supports', 'it_supports.user_id', '=', 'users.id')
         ->select('users.*')
         ->where('users.role', 'support')
-        ->withCount(['assignedTickets as active_tickets_count' => fn ($query) => $query->whereIn('status', ['baru', 'proses', 'konfirmasi'])])
+        ->withCount(['assignedTickets as active_tickets_count' => fn ($query) => $query->whereIn('status', ['baru', 'proses', 'konfirmasi', 'overdue'])])
         ->with(['assignedTickets' => fn ($query) => $query
-            ->whereIn('status', ['baru', 'proses', 'konfirmasi'])
+            ->whereIn('status', ['baru', 'proses', 'konfirmasi', 'overdue'])
             ->orderBy('reported_at')
             ->orderBy('ticket_code')
-            ->select('id', 'ticket_code', 'assigned_to', 'report', 'status')])
+            ->select('id', 'ticket_code', 'assigned_to', 'report', 'status', 'priority_override')])
         ->orderByDesc('active_tickets_count')
         ->orderBy('it_supports.name')
         ->take(5)
@@ -137,32 +153,38 @@ Route::get('/dashboard', function () {
         ->where('type', 'chat')
         ->whereNull('read_at')
         ->exists();
+    $dashboardHotels = Hotel::query()
+        ->active()
+        ->orderBy('name')
+        ->get(['id', 'name']);
 
     return view('dashboard', [
         'activeRole' => $user->role,
         'roleLabel' => $user->roleLabel(),
         'userInitials' => $user->initials(),
         'period' => $period,
+        'selectedHotel' => $hotelId,
+        'dashboardHotels' => $dashboardHotels,
         'notificationPeriod' => $notificationPeriod,
         'employeeStats' => [
             'new' => (clone $ticketQuery)->where('status', 'baru')->count(),
             'total' => (clone $ticketQuery)->count(),
             'done' => (clone $ticketQuery)->where('status', 'selesai')->count(),
-            'process' => (clone $ticketQuery)->whereIn('status', ['proses', 'konfirmasi'])->count(),
+            'process' => (clone $ticketQuery)->whereIn('status', ['proses', 'konfirmasi', 'overdue'])->count(),
             'cancel' => (clone $ticketQuery)->where('status', 'batal')->count(),
         ],
         'supportStats' => [
             'new' => (clone $supportTicketQuery)->where('status', 'baru')->count(),
             'total' => (clone $supportTicketQuery)->count(),
             'done' => (clone $supportTicketQuery)->where('status', 'selesai')->count(),
-            'process' => (clone $supportTicketQuery)->whereIn('status', ['proses', 'konfirmasi'])->count(),
+            'process' => (clone $supportTicketQuery)->whereIn('status', ['proses', 'konfirmasi', 'overdue'])->count(),
             'cancel' => (clone $supportTicketQuery)->where('status', 'batal')->count(),
         ],
         'managerStats' => [
             'new' => (clone $ticketQuery)->where('status', 'baru')->count(),
             'total' => (clone $ticketQuery)->count(),
             'done' => (clone $ticketQuery)->where('status', 'selesai')->count(),
-            'process' => (clone $ticketQuery)->whereIn('status', ['proses', 'konfirmasi'])->count(),
+            'process' => (clone $ticketQuery)->whereIn('status', ['proses', 'konfirmasi', 'overdue'])->count(),
             'cancel' => (clone $ticketQuery)->where('status', 'batal')->count(),
         ],
         'picTickets' => $picTickets,
@@ -203,6 +225,7 @@ Route::middleware('auth')->prefix('support')->name('support.')->group(function (
     Route::patch('/tickets/{ticket}/pin', [SupportController::class, 'togglePin'])->name('tickets.pin');
     Route::patch('/tickets/{ticket}/cancel', [SupportController::class, 'cancelTicket'])->name('tickets.cancel');
     Route::patch('/tickets/{ticket}/confirm', [SupportController::class, 'confirmTicket'])->name('tickets.confirm');
+    Route::post('/tickets/{ticket}/progress-notes', [SupportController::class, 'storeTicketProgressNote'])->name('tickets.progress-notes.store');
     Route::get('/tickets/{ticket}', [SupportController::class, 'ticketDetail'])->name('tickets.show');
     Route::get('/tickets/{ticket}/action', [SupportController::class, 'ticketAction'])->name('tickets.action');
     Route::get('/maintenance', [SupportController::class, 'maintenance'])->name('maintenance');
@@ -251,10 +274,13 @@ Route::middleware('auth')->prefix('manager')->name('manager.')->group(function (
     Route::get('/tickets', [SupportController::class, 'tickets'])->name('tickets.index');
     Route::get('/tickets/create', [SupportController::class, 'createTicket'])->name('tickets.create');
     Route::post('/tickets', [SupportController::class, 'storeTicket'])->name('tickets.store');
+    Route::post('/tickets/report-categories', [SupportController::class, 'storeTicketReportCategory'])->name('tickets.report-categories.store');
+    Route::patch('/tickets/{ticket}/report-priority', [SupportController::class, 'updateTicketReportPriority'])->name('tickets.report-priority.update');
     Route::patch('/tickets/{ticket}/pin', [SupportController::class, 'togglePin'])->name('tickets.pin');
     Route::patch('/tickets/{ticket}/plot', [SupportController::class, 'plotTicket'])->name('tickets.plot');
     Route::patch('/tickets/{ticket}/cancel', [SupportController::class, 'cancelTicket'])->name('tickets.cancel');
     Route::patch('/tickets/{ticket}/confirm', [SupportController::class, 'confirmTicket'])->name('tickets.confirm');
+    Route::post('/tickets/{ticket}/progress-notes', [SupportController::class, 'storeTicketProgressNote'])->name('tickets.progress-notes.store');
     Route::get('/tickets/{ticket}', [SupportController::class, 'ticketDetail'])->name('tickets.show');
     Route::get('/tickets/{ticket}/action', [SupportController::class, 'ticketAction'])->name('tickets.action');
     Route::get('/maintenance', [SupportController::class, 'maintenance'])->name('maintenance');

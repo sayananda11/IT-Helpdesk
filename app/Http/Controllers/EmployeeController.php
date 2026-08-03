@@ -6,6 +6,7 @@ use App\Events\ChatMessageCreated;
 use App\Models\HelpdeskNotification;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
+use App\Models\TicketReportCategory;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class EmployeeController extends Controller
     public function tickets(Request $request): View
     {
         $this->authorizeEmployee();
+        Ticket::markOverdueTickets();
 
         $sort = $request->query('sort', 'newest') === 'oldest' ? 'oldest' : 'newest';
         $filters = [
@@ -31,7 +33,7 @@ class EmployeeController extends Controller
             'report' => $request->query('report', ''),
             'date' => $request->query('date', ''),
             'time' => $request->query('time', ''),
-            'status' => in_array($request->query('status', ''), ['baru', 'proses', 'konfirmasi', 'selesai', 'batal'], true)
+            'status' => in_array($request->query('status', ''), ['baru', 'proses', 'konfirmasi', 'selesai', 'overdue', 'batal'], true)
                 ? $request->query('status', '')
                 : '',
         ];
@@ -62,7 +64,9 @@ class EmployeeController extends Controller
     {
         $this->authorizeEmployee();
 
-        return view('employee.tickets.create');
+        return view('employee.tickets.create', [
+            'reportCategories' => TicketReportCategory::options(),
+        ]);
     }
 
     public function storeTicket(Request $request): RedirectResponse
@@ -101,10 +105,12 @@ class EmployeeController extends Controller
     public function ticketDetail(Ticket $ticket): View
     {
         $this->authorizeEmployee();
+        Ticket::markOverdueTickets();
+        $ticket->refresh();
         $this->authorizeTicket($ticket);
 
         return view('employee.tickets.show', [
-            'ticket' => $ticket->load(['reporter', 'assignee']),
+            'ticket' => $ticket->load(['reporter', 'assignee', 'progressNotes.user']),
         ]);
     }
 
@@ -133,7 +139,7 @@ class EmployeeController extends Controller
         }
 
         return redirect()
-            ->route('employee.tickets.index')
+            ->route('employee.tickets.action', $ticket)
             ->with('status', "Tiket #{$ticket->ticket_code} berhasil dibatalkan.");
     }
 
@@ -144,7 +150,7 @@ class EmployeeController extends Controller
 
         if ($ticket->status !== 'konfirmasi') {
             return redirect()
-                ->route('employee.tickets.show', $ticket)
+                ->route('employee.tickets.action', $ticket)
                 ->withErrors(['status' => 'Tiket belum berada pada status Konfirmasi.']);
         }
 
@@ -160,7 +166,7 @@ class EmployeeController extends Controller
         }
 
         return redirect()
-            ->route('employee.tickets.show', $ticket)
+            ->route('employee.tickets.action', $ticket)
             ->with('status', "Tiket #{$ticket->ticket_code} berhasil dikonfirmasi selesai.");
     }
 
@@ -181,6 +187,7 @@ class EmployeeController extends Controller
     public function chat(Request $request): View
     {
         $this->authorizeEmployee();
+        Ticket::markOverdueTickets();
 
         $user = $request->user();
         $supportUsers = User::query()
@@ -194,7 +201,7 @@ class EmployeeController extends Controller
             ->with('assignee')
             ->when($selectedSupport, fn ($query) => $query->where('assigned_to', $selectedSupport->id))
             ->when($request->query('ticket'), fn ($query, string $ticket) => $query->where('ticket_code', $ticket))
-            ->when(! $request->query('ticket'), fn ($query) => $query->where('status', 'proses')->latest('reported_at'))
+            ->when(! $request->query('ticket'), fn ($query) => $query->whereIn('status', ['proses', 'overdue'])->latest('reported_at'))
             ->first();
 
         $messages = collect();
@@ -230,7 +237,7 @@ class EmployeeController extends Controller
             'selectedSupport' => $selectedSupport,
             'selectedTicket' => $selectedTicket,
             'messages' => $messages,
-            'canChat' => $selectedTicket?->status === 'proses',
+            'canChat' => in_array($selectedTicket?->status, ['proses', 'overdue'], true),
         ]);
     }
 
@@ -247,7 +254,7 @@ class EmployeeController extends Controller
         $ticket = Ticket::where('ticket_code', $validated['ticket_code'])->firstOrFail();
         $this->authorizeTicket($ticket);
 
-        if ($ticket->status !== 'proses') {
+        if (! in_array($ticket->status, ['proses', 'overdue'], true)) {
             return redirect()
                 ->route('employee.chat', ['ticket' => $ticket->ticket_code, 'support_id' => $validated['support_id']])
                 ->withErrors(['message' => 'Chat hanya dapat digunakan saat tiket berstatus Proses.']);
